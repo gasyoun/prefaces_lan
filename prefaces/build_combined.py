@@ -1,7 +1,7 @@
 import sys, os, re, glob
 sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
-CODE = os.environ.get('DICT', 'ap90')
+CODE = os.environ.get('DICT', 'lan')
 # AP90 front matter source language is English → base .md IS the English edition.
 LANGS = {
   'en': ('.md',    f'{CODE}pref_all.en.md', 'Front matter — English',                          'Page',     'Source (scan)'),
@@ -9,8 +9,12 @@ LANGS = {
 }
 def split(text):
     meta={}; L=text.splitlines(); i=0
-    if L and L[0].strip()=='---':
+    # Repository maintenance stamps precede the actual source metadata.
+    if L and L[0].startswith('_Created: ') and L[0].endswith('_'):
         i=1
+    while i<len(L) and not L[i].strip(): i+=1
+    if i<len(L) and L[i].strip()=='---':
+        i+=1
         while i<len(L) and L[i].strip()!='---':
             m=re.match(r'\s*([A-Za-z_]+):\s*(.*)$', L[i])
             if m: meta[m.group(1)]=m.group(2).strip()
@@ -21,7 +25,8 @@ def split(text):
     while i<len(L) and not L[i].strip(): i+=1
     return meta, '\n'.join(L[i:]).rstrip()
 def slug(s):
-    s=re.sub(r'[^\w\s-]','',s.lower(),flags=re.UNICODE); return re.sub(r'\s+','-',s.strip())
+    # GitHub replaces each space; the two around an em dash become '--'.
+    return re.sub(r'[^\w -]', '', s.strip().lower()).replace(' ', '-')
 pages = sorted(glob.glob(os.path.join(HERE, f'{CODE}pref[0-9][0-9].md')))
 for lang,(suf,outname,title,pw,srcw) in LANGS.items():
     out=[f'# {title}\n', f'Per-page files: `{CODE}prefNN{suf}`. Index: [README.md](README.md).\n', '## Contents\n']
